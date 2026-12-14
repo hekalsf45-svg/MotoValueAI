@@ -15,6 +15,7 @@ from flask import Flask, render_template, request, jsonify
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "models" / "motovalue_rf.pkl"
+TRIAL_MODEL_PATH = BASE_DIR / "models" / "motovalue_rf_trial_259.pkl"
 DATASET_PATH = BASE_DIR / "dataset" / "motor_demo_sintetis.csv"
 EVALUATION_PATH = BASE_DIR / "models" / "model_evaluation.json"
 DATABASE_DIR = BASE_DIR / "database"
@@ -29,6 +30,12 @@ if not MODEL_PATH.exists():
     )
 
 model = joblib.load(MODEL_PATH)
+
+trial_model = (
+    joblib.load(TRIAL_MODEL_PATH)
+    if TRIAL_MODEL_PATH.exists()
+    else None
+)
 
 MOTOR_OPTIONS = {
     "Honda": {
@@ -197,6 +204,108 @@ def predict():
         return jsonify({
             "success": False,
             "message": "Terjadi kesalahan saat melakukan estimasi."
+        }), 500
+
+
+@app.route("/api/compare-predict", methods=["POST"])
+def compare_predict():
+    try:
+        if trial_model is None:
+            return jsonify({
+                "success": False,
+                "message": "Model trial belum ditemukan."
+            }), 503
+
+        data = request.get_json(silent=True) or {}
+
+        merek = str(data.get("merek", "")).strip()
+        model_motor = str(data.get("model", "")).strip()
+        tahun = int(data.get("tahun", 0))
+        kilometer = int(data.get("kilometer", -1))
+        transmisi = str(data.get("transmisi", "")).strip()
+
+        if merek not in MOTOR_OPTIONS:
+            return jsonify({
+                "success": False,
+                "message": "Merek motor tidak tersedia."
+            }), 400
+
+        if model_motor not in MOTOR_OPTIONS[merek]:
+            return jsonify({
+                "success": False,
+                "message": "Model motor tidak sesuai dengan merek."
+            }), 400
+
+        if not 2010 <= tahun <= datetime.now().year:
+            return jsonify({
+                "success": False,
+                "message": "Tahun kendaraan tidak valid."
+            }), 400
+
+        if not 0 <= kilometer <= 300000:
+            return jsonify({
+                "success": False,
+                "message": "Kilometer harus antara 0 dan 300.000."
+            }), 400
+
+        if transmisi != "CVT":
+            return jsonify({
+                "success": False,
+                "message": "Transmisi tidak didukung."
+            }), 400
+
+        input_data = pd.DataFrame([{
+            "merek": merek,
+            "model": model_motor,
+            "tahun": tahun,
+            "cc": MOTOR_OPTIONS[merek][model_motor],
+            "kilometer": kilometer,
+            "transmisi": transmisi
+        }])
+
+        old_price = max(0, float(model.predict(input_data)[0]))
+        trial_price = max(0, float(trial_model.predict(input_data)[0]))
+
+        old_price = int(round(old_price / 10000) * 10000)
+        trial_price = int(round(trial_price / 10000) * 10000)
+
+        return jsonify({
+            "success": True,
+            "input": {
+                "merek": merek,
+                "model": model_motor,
+                "tahun": tahun,
+                "cc": MOTOR_OPTIONS[merek][model_motor],
+                "kilometer": kilometer,
+                "transmisi": transmisi
+            },
+            "model_sintetis": {
+                "harga_estimasi": old_price,
+                "status": "SINTETIS / DEMO"
+            },
+            "model_dataset_iklan_trial": {
+                "harga_estimasi": trial_price,
+                "status": "DATA IKLAN KANDIDAT / UJI COBA"
+            },
+            "selisih": abs(trial_price - old_price),
+            "catatan": (
+                "Perbandingan keluaran dua model, bukan bukti model "
+                "yang lebih akurat. Model trial menggunakan data "
+                "iklan kandidat yang masih perlu diverifikasi."
+            )
+        })
+
+    except (ValueError, TypeError):
+        return jsonify({
+            "success": False,
+            "message": "Periksa kembali data kendaraan."
+        }), 400
+
+    except Exception:
+        app.logger.exception("Model comparison failed")
+        return jsonify({
+            "success": False,
+            "message": "Terjadi kesalahan saat membandingkan model."
         }), 500
 
 
