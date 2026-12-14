@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MotoValue AI | Estimasi Harga Motor Bekas</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .comparison-panel { margin-top:20px; padding:20px; border:1px solid #dce6f5; border-radius:12px; background:#fbfdff; }
+        .comparison-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+        .comparison-heading h3 { margin:0 0 5px; font-size:16px; }
+        .comparison-heading p, .comparison-caveat { margin:0; color:#718096; font-size:12px; line-height:1.6; }
+        .comparison-heading > i { color:#3975e8; }
+        .comparison-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+        .comparison-item { min-width:0; padding:14px; border:1px solid #e3eaf4; border-radius:10px; background:#fff; }
+        .comparison-item span, .comparison-item small { display:block; color:#718096; font-size:10px; line-height:1.5; }
+        .comparison-item strong { display:block; margin:8px 0 5px; color:#245ed8; font-size:clamp(17px,2vw,22px); overflow-wrap:anywhere; }
+        .comparison-item.trial strong { color:#16845a; }
+        .comparison-difference { display:flex; justify-content:space-between; gap:12px; margin-top:12px; padding:12px 14px; border-radius:9px; background:#f0f5ff; font-size:13px; }
+        .comparison-difference strong { text-align:right; }
+        .comparison-caveat { margin-top:12px; }
+        @media (max-width:560px) {
+            .comparison-grid { grid-template-columns:1fr; }
+            .comparison-difference { align-items:flex-start; flex-direction:column; }
+            .comparison-difference strong { text-align:left; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <aside class="sidebar">
+        <div class="brand">
+            <img
+                src="{{ url_for('static', filename='logo-motovalue.jpg') }}"
+                alt="Logo MotoValue AI"
+                class="brand-logo"
+            >
+            <div class="brand-text">
+                <h2>MotoValue <span>AI</span></h2>
+                <p>Smart Motorcycle Valuation</p>
+            </div>
+        </div>
+        <div class="menu-label">MENU UTAMA</div>
+        <nav class="navigation">
+            <a href="#dashboard" class="nav-item active" data-page="dashboard"><i data-lucide="layout-dashboard"></i><span>Dashboard</span></a>
+            <a href="#estimasi" class="nav-item" data-page="estimasi"><i data-lucide="calculator"></i><span>Estimasi Harga</span></a>
+            <a href="#riwayat" class="nav-item" data-page="riwayat"><i data-lucide="history"></i><span>Riwayat Estimasi</span></a>
+            <a href="#model-ai" class="nav-item" data-page="model-ai"><i data-lucide="brain-circuit"></i><span>Tentang Model AI</span></a>
+        </nav>
+        <div class="sidebar-bottom">
+            <div class="status-card"><div class="status-indicator"></div><div><strong>AI Engine Active</strong><p>Random Forest Model</p></div></div>
+            <p class="sidebar-version">MotoValue AI v1.1.0</p>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div><p class="breadcrumb">Workspace / <span id="breadcrumb-page">Dashboard</span></p><h2 id="page-title">Dashboard Overview</h2></div>
+            <div class="topbar-right"><span class="system-status"><span class="status-indicator"></span>Sistem Aktif</span><div class="avatar">MV</div></div>
+        </header>
+
+        <section class="page-section active" id="dashboard">
+            <div class="welcome-banner">
+                <div>
+                    <span class="banner-label">INTELLIGENT VALUATION SYSTEM</span>
+                    <h1>Selamat Datang di MotoValue AI</h1>
+                    <p>Estimasi harga motor bekas secara cerdas menggunakan Machine Learning.</p>
+                    <button class="primary-button" onclick="showPage('estimasi')">Mulai Estimasi <i data-lucide="arrow-right"></i></button>
+                </div>
+                <div class="banner-icon"><i data-lucide="bike"></i></div>
+            </div>
+
+            <div class="section-heading"><div><h3>Ringkasan Sistem</h3><p>Informasi operasional berdasarkan model yang telah dilatih.</p></div></div>
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-icon blue"><i data-lucide="database"></i></div><p>Dataset</p><h2 id="dashboard-total-data">—</h2><span class="stat-note" id="dashboard-dataset-status">Memuat informasi dataset...</span></div>
+                <div class="stat-card"><div class="stat-icon purple"><i data-lucide="brain-circuit"></i></div><p>Algoritma</p><h2>Random Forest</h2><span class="stat-note" id="dashboard-trees">Regression Model</span></div>
+                <div class="stat-card"><div class="stat-icon green"><i data-lucide="activity"></i></div><p>Model R²</p><h2 id="dashboard-r2">—</h2><span class="stat-note">Hasil pengujian model</span></div>
+                <div class="stat-card"><div class="stat-icon orange"><i data-lucide="calculator"></i></div><p>Total Estimasi</p><h2 id="total-estimasi">0</h2><span class="stat-note">Tersimpan di database</span></div>
+            </div>
+
+            <div class="content-grid">
+                <div class="panel quick-panel">
+                    <div class="panel-heading"><div><h3>Estimasi Cepat</h3><p>Mulai menghitung harga motor bekas.</p></div><i data-lucide="calculator"></i></div>
+                    <div class="quick-info"><i data-lucide="info"></i><p>Masukkan spesifikasi kendaraan untuk memperoleh estimasi harga dari model Random Forest.</p></div>
+                    <button class="primary-button full-button" onclick="showPage('estimasi')">Buka Form Estimasi <i data-lucide="arrow-right"></i></button>
+                </div>
+                <div class="panel">
+                    <div class="panel-heading"><div><h3>Informasi Model</h3><p>Detail mesin prediksi.</p></div><i data-lucide="cpu"></i></div>
+                    <div class="model-info">
+                        <div><span>Algoritma</span><strong>Random Forest Regression</strong></div>
+                        <div><span>Jumlah Trees</span><strong id="dashboard-trees-detail">—</strong></div>
+                        <div><span>Training Data</span><strong id="dashboard-training">—</strong></div>
+                        <div><span>Testing Data</span><strong id="dashboard-testing">—</strong></div>
+                        <div><span>Status Dataset</span><strong id="dashboard-status-detail" class="synthetic-text">—</strong></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="page-section" id="estimasi">
+            <div class="page-intro"><h2>Estimasi Harga Motor Bekas</h2><p>Masukkan spesifikasi kendaraan untuk mendapatkan hasil prediksi harga.</p></div>
+            <div class="estimation-grid">
+                <div class="panel form-panel">
+                    <div class="panel-heading"><div><h3>Data Kendaraan</h3><p>Lengkapi spesifikasi motor.</p></div><i data-lucide="bike"></i></div>
+                    <form id="prediction-form">
+                        <div class="form-grid">
+                            <div class="form-group"><label for="merek">Merek Motor</label><select id="merek" required><option value="">Pilih Merek</option><option value="Honda">Honda</option><option value="Yamaha">Yamaha</option></select></div>
+                            <div class="form-group"><label for="model">Model Motor</label><select id="model" required disabled><option value="">Pilih Model</option></select></div>
+                            <div class="form-group"><label for="tahun">Tahun Produksi</label><select id="tahun" required><option value="">Pilih Tahun</option></select></div>
+                            <div class="form-group"><label for="cc">Kapasitas Mesin</label><input id="cc" type="text" placeholder="Otomatis" readonly></div>
+                            <div class="form-group"><label for="kilometer">Jarak Tempuh (KM)</label><input id="kilometer" type="number" placeholder="Contoh: 18500" min="0" max="300000" required></div>
+                            <div class="form-group"><label for="transmisi">Jenis Transmisi</label><select id="transmisi" required><option value="CVT">CVT (Automatic)</option></select></div>
+                        </div>
+                        <div class="form-note"><i data-lucide="info"></i><span>Estimasi menggunakan dataset demo. Periksa status dataset pada halaman evaluasi model.</span></div>
+                        <button type="submit" class="primary-button full-button" id="predict-button"><i data-lucide="calculator"></i> Hitung Estimasi Harga</button>
+                    </form>
+                </div>
+                <div class="panel result-panel">
+                    <div class="panel-heading"><div><h3>Hasil Estimasi</h3><p>Hasil prediksi Random Forest.</p></div><i data-lucide="chart-no-axes-combined"></i></div>
+                    <div id="result-placeholder" class="result-placeholder"><div class="placeholder-icon"><i data-lucide="calculator"></i></div><h3>Belum Ada Estimasi</h3><p>Masukkan data kendaraan dan tekan tombol hitung untuk melihat hasil prediksi.</p></div>
+                    <div id="result-content" class="result-content hidden">
+                        <span class="result-label">PERKIRAAN HARGA MOTOR</span><h1 id="result-price">Rp 0</h1>
+                        <div class="price-range"><i data-lucide="tag"></i><span>Rentang indikatif</span><strong id="result-range">Rp 0 - Rp 0</strong></div>
+                        <div class="result-divider"></div>
+                        <div class="result-details">
+                            <div><span>Merek</span><strong id="result-brand">-</strong></div><div><span>Model</span><strong id="result-model">-</strong></div><div><span>Tahun</span><strong id="result-year">-</strong></div><div><span>Kilometer</span><strong id="result-km">-</strong></div>
+                        </div>
+                        <div class="result-warning"><i data-lucide="alert-circle"></i><span id="result-warning-text">Hasil berasal dari model demo dan bukan harga pasar aktual.</span></div>
+                    </div>
+                    <div id="comparison-content" class="comparison-panel hidden" aria-live="polite">
+                        <div class="comparison-heading">
+                            <div>
+                                <h3>Perbandingan Dua Model</h3>
+                                <p>Input yang sama diproses oleh model sintetis dan model dataset iklan.</p>
+                            </div>
+                            <i data-lucide="git-compare-arrows"></i>
+                        </div>
+                        <div class="comparison-grid">
+                            <div class="comparison-item">
+                                <span>MODEL SINTETIS / DEMO</span>
+                                <strong id="comparison-synthetic-price">—</strong>
+                                <small>Model utama saat ini</small>
+                            </div>
+                            <div class="comparison-item trial">
+                                <span>MODEL DATASET IKLAN / UJI COBA</span>
+                                <strong id="comparison-trial-price">—</strong>
+                                <small>Belum menjadi model utama</small>
+                            </div>
+                        </div>
+                        <div class="comparison-difference">
+                            <span>Selisih prediksi</span>
+                            <strong id="comparison-difference">—</strong>
+                        </div>
+                        <p class="comparison-caveat" id="comparison-note">
+                            Perbandingan keluaran model, bukan bukti model yang lebih akurat.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="page-section" id="riwayat">
+            <div class="page-intro"><h2>Riwayat Estimasi</h2><p>Daftar prediksi yang tersimpan secara permanen pada database lokal.</p></div>
+            <div class="panel table-panel">
+                <div class="panel-heading"><div><h3>Data Riwayat</h3><p>100 estimasi terbaru.</p></div><i data-lucide="history"></i></div>
+                <div class="table-wrapper"><table><thead><tr><th>Waktu</th><th>Motor</th><th>Tahun</th><th>Kilometer</th><th>Estimasi</th></tr></thead><tbody id="history-body"><tr><td colspan="5" class="empty-table">Memuat riwayat...</td></tr></tbody></table></div>
+            </div>
+        </section>
+
+        <section class="page-section" id="model-ai">
+            <div class="page-intro"><h2>Evaluasi & Tentang Model AI</h2><p>Metrik dan visualisasi berdasarkan hasil training Random Forest.</p></div>
+
+            <div class="model-status-banner" id="evaluation-status">
+                <i data-lucide="info"></i><span>Memuat informasi evaluasi model...</span>
+            </div>
+
+            <div class="stats-grid evaluation-stats">
+                <div class="stat-card"><div class="stat-icon blue"><i data-lucide="target"></i></div><p>MAE</p><h2 id="metric-mae">—</h2><span class="stat-note">Mean Absolute Error</span></div>
+                <div class="stat-card"><div class="stat-icon purple"><i data-lucide="activity"></i></div><p>RMSE</p><h2 id="metric-rmse">—</h2><span class="stat-note">Root Mean Squared Error</span></div>
+                <div class="stat-card"><div class="stat-icon green"><i data-lucide="trending-up"></i></div><p>R² Score</p><h2 id="metric-r2">—</h2><span class="stat-note">Koefisien determinasi</span></div>
+                <div class="stat-card"><div class="stat-icon orange"><i data-lucide="database"></i></div><p>Total Dataset</p><h2 id="metric-total">—</h2><span class="stat-note" id="metric-split">Data training dan testing</span></div>
+            </div>
+
+            <div class="content-grid analytics-grid">
+                <div class="panel chart-panel"><div class="panel-heading"><div><h3>Feature Importance</h3><p>Kontribusi relatif fitur menurut evaluasi model.</p></div><i data-lucide="chart-bar"></i></div><div class="chart-wrap"><canvas id="importance-chart"></canvas></div></div>
+                <div class="panel chart-panel"><div class="panel-heading"><div><h3>Aktual vs Prediksi</h3><p>Perbandingan nilai pada data testing.</p></div><i data-lucide="chart-scatter"></i></div><div class="chart-wrap"><canvas id="actual-predicted-chart"></canvas></div><p class="chart-footnote" id="prediction-chart-note">Grafik akan tampil jika file evaluasi tersedia.</p></div>
+            </div>
+
+            <div class="panel model-description">
+                <div class="model-hero-icon"><i data-lucide="brain-circuit"></i></div>
+                <h2>Random Forest Regression</h2>
+                <p>Random Forest Regression merupakan algoritma ensemble learning yang menggabungkan beberapa decision tree untuk menghasilkan prediksi nilai numerik. MotoValue AI menggunakan fitur merek, model, tahun produksi, kapasitas mesin, kilometer, dan transmisi.</p>
+                <div class="model-info large">
+                    <div><span>Metode</span><strong>Ensemble Learning</strong></div>
+                    <div><span>Algoritma</span><strong>Random Forest Regression</strong></div>
+                    <div><span>Jumlah Pohon</span><strong id="model-tree-count">—</strong></div>
+                    <div><span>Data Training</span><strong id="model-training-count">—</strong></div>
+                    <div><span>Data Testing</span><strong id="model-testing-count">—</strong></div>
+                    <div><span>Rentang Tahun Data</span><strong id="model-year-range">—</strong></div>
+                </div>
+                <div class="result-warning"><i data-lucide="alert-circle"></i><span id="model-caveat">Metrik evaluasi harus ditafsirkan sesuai kualitas dan sumber dataset.</span></div>
+            </div>
+        </section>
+
+        <footer class="footer"><span>© 2026 MotoValue AI</span><span>Academic Prototype • Random Forest Regression</span></footer>
+    </main>
+</div>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+    "algorithm": "Random Forest Regression",
+    "dataset_status": "SINTETIS / DEMO",
+    "total_data": 700,
+    "training_samples": 560,
+    "testing_samples": 140,
+    "test_size": 0.2,
+    "random_state": 42,
+    "n_estimators": 200,
+    "mae": 772176.4141156463,
+    "rmse": 987259.2012843445,
+    "r2": 0.9740465139195568,
+    "r2_percent": 97.4,
+    "training_year_range": [
+        2015,
+        2025
+    ],
+    "feature_importance": [
+        {
+            "fitur": "cc",
+            "importance": 65.99
+        },
+        {
+            "fitur": "tahun",
+            "importance": 23.28
+        },
+        {
+            "fitur": "model",
+            "importance": 8.48
+        },
+        {
+            "fitur": "kilometer",
+            "importance": 2.2
+        },
+        {
+            "fitur": "merek",
+            "importance": 0.06
+        },
+        {
+            "fitur": "transmisi",
+            "importance": 0.0
+        }
+    ],
+    "features": [
+        "merek",
+        "model",
+        "tahun",
+        "cc",
+        "kilometer",
+        "transmisi"
+    ],
+    "target": "harga",
+    "generated_at": "2026-12-14T19:38:21",
+    "note": "Evaluasi ini berasal dari dataset sintetis/demo. Nilai metrik tidak membuktikan akurasi pada harga pasar nyata."
+}
