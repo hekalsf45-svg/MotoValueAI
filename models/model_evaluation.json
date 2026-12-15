@@ -1,40 +1,42 @@
 {
     "algorithm": "Random Forest Regression",
-    "dataset_status": "SINTETIS / DEMO",
-    "total_data": 700,
-    "training_samples": 560,
-    "testing_samples": 140,
+    "dataset_status": "DATASET FINAL MOTOVALUE - DATA IKLAN KANDIDAT",
+    "dataset_file": "dataset/motovalue_dataset_final_499.csv",
+    "total_data": 499,
+    "rows_removed_missing_required": 0,
+    "training_samples": 399,
+    "testing_samples": 100,
     "test_size": 0.2,
     "random_state": 42,
-    "n_estimators": 200,
-    "mae": 772176.4141156463,
-    "rmse": 987259.2012843445,
-    "r2": 0.9740465139195568,
-    "r2_percent": 97.4,
+    "n_estimators": 300,
+    "mae": 1630143.4804392504,
+    "rmse": 2438648.544737001,
+    "r2": 0.8101621404937305,
+    "r2_percent": 81.02,
     "training_year_range": [
-        2015,
-        2025
+        2011,
+        2026
     ],
     "feature_importance": [
         {
             "fitur": "cc",
-            "importance": 65.99
+            "importance": 40.7
         },
         {
             "fitur": "tahun",
-            "importance": 23.28
+            "importance": 37.49
         },
         {
             "fitur": "model",
-            "importance": 8.48
+            "importance": 16.12
         },
         {
             "fitur": "kilometer",
-            "importance": 2.2
+            "importance": 5.27
         },
         {
             "fitur": "merek",
-            "importance": 0.06
+            "importance": 0.41
         },
         {
             "fitur": "transmisi",
@@ -49,7 +51,9 @@
         "kilometer",
         "transmisi"
     ],
-    "target": "harga",
-    "generated_at": "2026-12-14T19:38:21",
-    "note": "Evaluasi ini berasal dari dataset sintetis/demo. Nilai metrik tidak membuktikan akurasi pada harga pasar nyata."
+    "target": "harga_rp",
+    "kilometer_original_rows": 35,
+    "kilometer_estimated_rows": 464,
+    "generated_at": "2026-12-15T14:16:06",
+    "note": "Model dilatih menggunakan dataset kandidat iklan MotoValue. Sebagian nilai kilometer merupakan estimasi/imputasi dan bukan odometer asli yang terverifikasi. Data iklan bukan bukti transaksi jual-beli; metrik evaluasi pada split acak ini tidak boleh dianggap sebagai jaminan akurasi harga pasar."
 }

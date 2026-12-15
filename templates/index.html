@@ -116,7 +116,7 @@
                             <div class="form-group"><label for="kilometer">Jarak Tempuh (KM)</label><input id="kilometer" type="number" placeholder="Contoh: 18500" min="0" max="300000" required></div>
                             <div class="form-group"><label for="transmisi">Jenis Transmisi</label><select id="transmisi" required><option value="CVT">CVT (Automatic)</option></select></div>
                         </div>
-                        <div class="form-note"><i data-lucide="info"></i><span>Estimasi menggunakan dataset demo. Periksa status dataset pada halaman evaluasi model.</span></div>
+                        <div class="form-note"><i data-lucide="info"></i><span>Estimasi menggunakan dataset final MotoValue AI (499 data kandidat iklan). Sebagian nilai kilometer merupakan estimasi.</span></div>
                         <button type="submit" class="primary-button full-button" id="predict-button"><i data-lucide="calculator"></i> Hitung Estimasi Harga</button>
                     </form>
                 </div>
@@ -130,7 +130,7 @@
                         <div class="result-details">
                             <div><span>Merek</span><strong id="result-brand">-</strong></div><div><span>Model</span><strong id="result-model">-</strong></div><div><span>Tahun</span><strong id="result-year">-</strong></div><div><span>Kilometer</span><strong id="result-km">-</strong></div>
                         </div>
-                        <div class="result-warning"><i data-lucide="alert-circle"></i><span id="result-warning-text">Hasil berasal dari model demo dan bukan harga pasar aktual.</span></div>
+                        <div class="result-warning"><i data-lucide="alert-circle"></i><span id="result-warning-text">Hasil estimasi menggunakan model Random Forest yang dilatih dengan dataset final MotoValue AI. Sebagian kilometer merupakan estimasi.</span></div>
                     </div>
                     <div id="comparison-content" class="comparison-panel hidden" aria-live="polite">
                         <div class="comparison-heading">

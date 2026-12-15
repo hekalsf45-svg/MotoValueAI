@@ -16,7 +16,7 @@ from flask import Flask, render_template, request, jsonify
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "models" / "motovalue_rf.pkl"
 TRIAL_MODEL_PATH = BASE_DIR / "models" / "motovalue_rf_trial_259.pkl"
-DATASET_PATH = BASE_DIR / "dataset" / "motor_demo_sintetis.csv"
+DATASET_PATH = BASE_DIR / "dataset" / "motovalue_dataset_final_499.csv"
 EVALUATION_PATH = BASE_DIR / "models" / "model_evaluation.json"
 DATABASE_DIR = BASE_DIR / "database"
 DATABASE_DIR.mkdir(parents=True, exist_ok=True)
@@ -31,11 +31,7 @@ if not MODEL_PATH.exists():
 
 model = joblib.load(MODEL_PATH)
 
-trial_model = (
-    joblib.load(TRIAL_MODEL_PATH)
-    if TRIAL_MODEL_PATH.exists()
-    else None
-)
+trial_model = None  # Model uji coba 259 baris dinonaktifkan; aplikasi memakai model final saja.
 
 MOTOR_OPTIONS = {
     "Honda": {
@@ -161,7 +157,7 @@ def predict():
             )
 
         waktu = datetime.now().strftime("%d-%m-%Y %H:%M:%S")
-        status_data = evaluation.get("dataset_status", "SINTETIS / DEMO")
+        status_data = evaluation.get("dataset_status", "DATASET FINAL MOTOVALUE")
 
         with closing(get_db_connection()) as connection:
             cursor = connection.execute("""
@@ -209,104 +205,10 @@ def predict():
 
 @app.route("/api/compare-predict", methods=["POST"])
 def compare_predict():
-    try:
-        if trial_model is None:
-            return jsonify({
-                "success": False,
-                "message": "Model trial belum ditemukan."
-            }), 503
-
-        data = request.get_json(silent=True) or {}
-
-        merek = str(data.get("merek", "")).strip()
-        model_motor = str(data.get("model", "")).strip()
-        tahun = int(data.get("tahun", 0))
-        kilometer = int(data.get("kilometer", -1))
-        transmisi = str(data.get("transmisi", "")).strip()
-
-        if merek not in MOTOR_OPTIONS:
-            return jsonify({
-                "success": False,
-                "message": "Merek motor tidak tersedia."
-            }), 400
-
-        if model_motor not in MOTOR_OPTIONS[merek]:
-            return jsonify({
-                "success": False,
-                "message": "Model motor tidak sesuai dengan merek."
-            }), 400
-
-        if not 2010 <= tahun <= datetime.now().year:
-            return jsonify({
-                "success": False,
-                "message": "Tahun kendaraan tidak valid."
-            }), 400
-
-        if not 0 <= kilometer <= 300000:
-            return jsonify({
-                "success": False,
-                "message": "Kilometer harus antara 0 dan 300.000."
-            }), 400
-
-        if transmisi != "CVT":
-            return jsonify({
-                "success": False,
-                "message": "Transmisi tidak didukung."
-            }), 400
-
-        input_data = pd.DataFrame([{
-            "merek": merek,
-            "model": model_motor,
-            "tahun": tahun,
-            "cc": MOTOR_OPTIONS[merek][model_motor],
-            "kilometer": kilometer,
-            "transmisi": transmisi
-        }])
-
-        old_price = max(0, float(model.predict(input_data)[0]))
-        trial_price = max(0, float(trial_model.predict(input_data)[0]))
-
-        old_price = int(round(old_price / 10000) * 10000)
-        trial_price = int(round(trial_price / 10000) * 10000)
-
-        return jsonify({
-            "success": True,
-            "input": {
-                "merek": merek,
-                "model": model_motor,
-                "tahun": tahun,
-                "cc": MOTOR_OPTIONS[merek][model_motor],
-                "kilometer": kilometer,
-                "transmisi": transmisi
-            },
-            "model_sintetis": {
-                "harga_estimasi": old_price,
-                "status": "SINTETIS / DEMO"
-            },
-            "model_dataset_iklan_trial": {
-                "harga_estimasi": trial_price,
-                "status": "DATA IKLAN KANDIDAT / UJI COBA"
-            },
-            "selisih": abs(trial_price - old_price),
-            "catatan": (
-                "Perbandingan keluaran dua model, bukan bukti model "
-                "yang lebih akurat. Model trial menggunakan data "
-                "iklan kandidat yang masih perlu diverifikasi."
-            )
-        })
-
-    except (ValueError, TypeError):
-        return jsonify({
-            "success": False,
-            "message": "Periksa kembali data kendaraan."
-        }), 400
-
-    except Exception:
-        app.logger.exception("Model comparison failed")
-        return jsonify({
-            "success": False,
-            "message": "Terjadi kesalahan saat membandingkan model."
-        }), 500
+    return jsonify({
+        "success": False,
+        "message": "Fitur perbandingan model demo/uji coba telah dinonaktifkan. MotoValue AI sekarang menggunakan satu model final."
+    }), 410
 
 
 @app.route("/api/history", methods=["GET"])
@@ -363,7 +265,7 @@ def get_analytics():
 
     try:
         df = pd.read_csv(DATASET_PATH)
-        required = {"merek", "model", "tahun", "harga"}
+        required = {"merek", "model", "tahun", "harga_rp"}
         if not required.issubset(df.columns):
             return jsonify({
                 "success": False,
@@ -371,18 +273,18 @@ def get_analytics():
             }), 500
 
         brand_summary = (
-            df.groupby("merek")["harga"]
+            df.groupby("merek")["harga_rp"]
             .agg(["count", "mean"])
             .reset_index()
         )
         year_summary = (
-            df.groupby("tahun")["harga"]
+            df.groupby("tahun")["harga_rp"]
             .mean()
             .reset_index()
             .sort_values("tahun")
         )
         model_summary = (
-            df.groupby("model")["harga"]
+            df.groupby("model")["harga_rp"]
             .agg(["count", "mean"])
             .reset_index()
             .sort_values("count", ascending=False)
@@ -394,7 +296,7 @@ def get_analytics():
                 "dataset_status", "STATUS BELUM DITETAPKAN"
             ),
             "total_data": int(len(df)),
-            "rata_rata_harga": float(df["harga"].mean()),
+            "rata_rata_harga": float(df["harga_rp"].mean()),
             "brand_summary": [
                 {
                     "merek": row["merek"],
@@ -406,7 +308,7 @@ def get_analytics():
             "year_summary": [
                 {
                     "tahun": int(row["tahun"]),
-                    "rata_rata_harga": float(row["harga"])
+                    "rata_rata_harga": float(row["harga_rp"])
                 }
                 for _, row in year_summary.iterrows()
             ],
