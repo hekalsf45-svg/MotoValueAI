@@ -2,11 +2,13 @@ from pathlib import Path
 from datetime import datetime
 import json
 import sqlite3
+import os
+import secrets
 from contextlib import closing
 
 import joblib
 import pandas as pd
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, session
 
 # ==========================================
 # MOTOVALUE AI - FLASK BACKEND
@@ -23,6 +25,19 @@ DATABASE_DIR.mkdir(parents=True, exist_ok=True)
 DATABASE_PATH = DATABASE_DIR / "motovalue.db"
 
 app = Flask(__name__)
+
+# Atur FLASK_SECRET_KEY sebagai environment variable saat deploy.
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_NAME="motovalue_session",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "false").lower() == "true",
+    SESSION_PERMANENT=False
+)
+
+# Riwayat sesi yang tidak aktif lebih dari 24 jam akan dibersihkan.
+SESSION_HISTORY_TTL_HOURS = 24
 
 if not MODEL_PATH.exists():
     raise FileNotFoundError(
@@ -69,13 +84,72 @@ def initialize_database():
                 harga_estimasi INTEGER NOT NULL,
                 rentang_bawah INTEGER NOT NULL,
                 rentang_atas INTEGER NOT NULL,
-                status_data TEXT NOT NULL
+                status_data TEXT NOT NULL,
+                session_id TEXT,
+                last_activity TEXT
             )
         """)
+
+        # Migrasi database lama tanpa menghapus tabel yang sudah ada.
+        columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(prediction_history)"
+            ).fetchall()
+        }
+        if "session_id" not in columns:
+            connection.execute(
+                "ALTER TABLE prediction_history ADD COLUMN session_id TEXT"
+            )
+        if "last_activity" not in columns:
+            connection.execute(
+                "ALTER TABLE prediction_history ADD COLUMN last_activity TEXT"
+            )
+
+        # Riwayat lama dipisahkan dari sesi baru dan dibersihkan setelah 24 jam.
+        now = datetime.utcnow().isoformat(timespec="seconds")
+        connection.execute(
+            """
+            UPDATE prediction_history
+            SET session_id = 'legacy', last_activity = ?
+            WHERE session_id IS NULL
+            """,
+            (now,)
+        )
         connection.commit()
 
 
 initialize_database()
+
+
+@app.before_request
+def manage_anonymous_session():
+    # ID acak dibuat server dan disimpan dalam cookie sesi bertanda tangan.
+    if "visitor_id" not in session:
+        session["visitor_id"] = secrets.token_urlsafe(32)
+
+    session.permanent = False
+    visitor_id = session["visitor_id"]
+    now = datetime.utcnow().isoformat(timespec="seconds")
+
+    with closing(get_db_connection()) as connection:
+        connection.execute(
+            """
+            UPDATE prediction_history
+            SET last_activity = ?
+            WHERE session_id = ?
+            """,
+            (now, visitor_id)
+        )
+        connection.execute(
+            """
+            DELETE FROM prediction_history
+            WHERE last_activity IS NULL
+               OR julianday(last_activity) < julianday('now', ?)
+            """,
+            (f"-{SESSION_HISTORY_TTL_HOURS} hours",)
+        )
+        connection.commit()
 
 
 @app.route("/")
@@ -163,11 +237,13 @@ def predict():
             cursor = connection.execute("""
                 INSERT INTO prediction_history (
                     waktu, merek, model, tahun, cc, kilometer, transmisi,
-                    harga_estimasi, rentang_bawah, rentang_atas, status_data
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    harga_estimasi, rentang_bawah, rentang_atas, status_data,
+                    session_id, last_activity
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 waktu, merek, model_motor, tahun, cc, kilometer, transmisi,
-                predicted_price, lower_price, upper_price, status_data
+                predicted_price, lower_price, upper_price, status_data,
+                session["visitor_id"], datetime.utcnow().isoformat(timespec="seconds")
             ))
             prediction_id = cursor.lastrowid
             connection.commit()
@@ -219,9 +295,10 @@ def get_history():
                    transmisi, harga_estimasi, rentang_bawah,
                    rentang_atas, status_data
             FROM prediction_history
+            WHERE session_id = ?
             ORDER BY id DESC
             LIMIT 100
-        """).fetchall()
+        """, (session["visitor_id"],)).fetchall()
 
     return jsonify({
         "success": True,
